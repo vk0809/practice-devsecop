@@ -1,47 +1,63 @@
 pipeline {
+
+    agent any
+
     environment {
         IMAGE_NAME = "devsecops"
-        IMAGE_TAG = ${BUILD_NUMBER}
+        IMAGE_TAG = "${BUILD_NUMBER}"
     }
+
     tools {
         sonarQubeScanner 'SonarScanner'
     }
 
     stages {
-        stage ("checkout") {
+
+        stage('Checkout') {
             steps {
-                git branch: "main"
-                    url: "https://github.com/vk0809/practice-devsecop.git"
+                git branch: 'main',
+                    url: 'https://github.com/vk0809/practice-devsecop.git'
             }
         }
-        stage ("sonarqube analysis") {
+
+        stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv("SonarQube") {
+
+                withSonarQubeEnv('SonarQube') {
+
                     withCredentials([
                         string(
-                            credentialsId: "token"
-                            variable: "SONAR_TOKEN"
+                            credentialsId: 'token',
+                            variable: 'SONAR_TOKEN'
                         )
-                    ])  {
+                    ]) {
+
                         sh '''
                             sonar-scanner \
-                            -Dsonar.projectKey=devsecops \
-                            -Dsonar.projectName=devsecops \
-                            -Dsonar.sources=app \
                             -Dsonar.token=$SONAR_TOKEN
                         '''
                     }
                 }
             }
         }
-        stage ("docker Build") {
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Docker Build') {
             steps {
                 sh '''
-                    docker built -t $IMAGE_NAME:$IMAGE_TAG .
+                    docker build -t $IMAGE_NAME:$IMAGE_TAG .
                 '''
             }
         }
-        stage ("trivy scan") {
+
+        stage('Trivy Scan') {
             steps {
                 sh '''
                     trivy image \
@@ -50,35 +66,16 @@ pipeline {
                 '''
             }
         }
-        stage ("docker login") {
-            steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: "dockerhub-credentials",
-                        usernameVariable: "DOCKER_USER",
-                        passwordVariable: "DOCKER_PASS"
-                    )
-                ])  {
-                    sh '''
-                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-                    '''
-                }
-            }
-        }
-        stage ("docker push") {
-            steps {
-                sh '''
-                    docker push $IMAGE_NAME:$IMAGE_TAG
-                '''
-            }
-        }
     }
-    Post {
+
+    post {
+
         success {
-            echo "DOCKER IAMGE PUSHED SUCCESSFULL"
+            echo 'Pipeline completed successfully'
         }
+
         failure {
-            echo "PIPELINE FAILED"
+            echo 'Pipeline failed'
         }
     }
 }
