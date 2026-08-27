@@ -7,10 +7,6 @@ pipeline {
         IMAGE_TAG = "${BUILD_NUMBER}"
     }
 
-    tools {
-        sonarQubeScanner 'SonarScanner'
-    }
-
     stages {
 
         stage('Checkout') {
@@ -22,16 +18,13 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-
                 withSonarQubeEnv('SonarQube') {
-
                     withCredentials([
                         string(
                             credentialsId: 'token',
                             variable: 'SONAR_TOKEN'
                         )
                     ]) {
-
                         sh '''
                             sonar-scanner \
                             -Dsonar.token=$SONAR_TOKEN
@@ -69,7 +62,6 @@ pipeline {
     }
 
     post {
-
         success {
             echo 'Pipeline completed successfully'
         }
