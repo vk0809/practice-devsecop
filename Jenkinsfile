@@ -26,7 +26,7 @@ pipeline {
                         )
                     ]) {
                         sh '''
-                            sonar-scanner \
+                            /opt/sonar-scanner-7.3.0.5189-linux-x64/bin/sonar-scanner \
                             -Dsonar.token=$SONAR_TOKEN
                         '''
                     }
